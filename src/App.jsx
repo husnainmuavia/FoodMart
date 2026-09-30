@@ -1,60 +1,159 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import './App.css';
 
 import Navbar from './components/Navbar';
-import Hero from './components/Hero';
-import ProductCard from './components/ProductCard';
-import Footer from './components/Footer';
+import HomePage from './components/HomePage';
+import CategoryPage from './components/CategoryPage';
 import About from './components/About';
+import OrderPage from './components/OrderPage';
 import Contact from './components/Contact';
-import { products } from './data/products';
+import Footer from './components/Footer';
+import AuthModal from './components/AuthModal';
 
 function App() {
-  // Group products by category
-  const categories = {
-    "Vegetables": products.filter(p => p.category === "Vegetables"),
-    "Fruits": products.filter(p => p.category === "Fruits"),
-    "Meat": products.filter(p => p.category === "Meat"),
-    "Bakery & Eggs": products.filter(p => p.category === "Bakery & Eggs"),
+  // Always require user to log in whenever the website opens/reloads
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isAuthOpen, setIsAuthOpen] = useState(true);
+
+  const [currentPage, setCurrentPage] = useState('home'); // 'home' | 'about' | 'category' | 'order' | 'contact'
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [cart, setCart] = useState([]);
+
+  // Ensure login screen stays active until logged in
+  useEffect(() => {
+    if (!currentUser) {
+      setIsAuthOpen(true);
+    }
+  }, [currentUser]);
+
+  // Handle Add to Cart
+  const handleAddToCart = (product) => {
+    setCart((prevCart) => {
+      const existing = prevCart.find((item) => item.id === product.id);
+      if (existing) {
+        return prevCart.map((item) =>
+          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prevCart, { ...product, quantity: 1 }];
+    });
   };
 
+  // Update Cart Quantity
+  const handleUpdateQuantity = (productId, newQty) => {
+    if (newQty <= 0) {
+      handleRemoveFromCart(productId);
+      return;
+    }
+    setCart((prevCart) =>
+      prevCart.map((item) => (item.id === productId ? { ...item, quantity: newQty } : item))
+    );
+  };
+
+  // Remove item from Cart
+  const handleRemoveFromCart = (productId) => {
+    setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
+  };
+
+  // Clear Cart
+  const handleClearCart = () => {
+    setCart([]);
+  };
+
+  // Go to Category helper
+  const handleGoToCategory = (catId) => {
+    setSelectedCategory(catId);
+    setCurrentPage('category');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Calculate cart counts
+  const cartItemsCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const cartTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
+
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50">
-      <Navbar />
-      <Hero />
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-emerald-500 selection:text-white">
+      {/* Top Navbar */}
+      <Navbar
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        cartItemsCount={cartItemsCount}
+        cartTotal={cartTotal}
+        currentUser={currentUser}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onLogout={() => {
+          setCurrentUser(null);
+          setIsAuthOpen(true);
+        }}
+      />
 
-      <main className="flex-grow z-0">
-        <About />
+      {/* Main Page View Renderer */}
+      <main className="flex-1">
+        {currentPage === 'home' && (
+          <HomePage
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            onGoToCategory={handleGoToCategory}
+            onAddToCart={handleAddToCart}
+            cart={cart}
+          />
+        )}
 
-        <div id="shop" className="scroll-mt-20 max-w-7xl mx-auto py-16 px-4 sm:py-24 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-              Shop by Category
-            </h2>
-            <p className="mt-4 max-w-2xl text-xl text-gray-500 mx-auto">
-              Explore our wide range of fresh products.
-            </p>
-          </div>
+        {currentPage === 'about' && (
+          <About />
+        )}
 
-          {/* Render each category section */}
-          {Object.entries(categories).map(([categoryName, items]) => (
-            <div key={categoryName} className="mb-16">
-              <h3 className="text-2xl font-bold text-gray-900 mb-6 border-b pb-2 border-green-200">
-                {categoryName}
-              </h3>
-              <div className="grid grid-cols-1 gap-y-10 sm:grid-cols-2 gap-x-6 lg:grid-cols-3 xl:grid-cols-4 xl:gap-x-8">
-                {items.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        {currentPage === 'category' && (
+          <CategoryPage
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            onAddToCart={handleAddToCart}
+            cart={cart}
+          />
+        )}
 
-        <Contact />
+        {currentPage === 'order' && (
+          <OrderPage
+            cart={cart}
+            onUpdateQuantity={handleUpdateQuantity}
+            onRemoveFromCart={handleRemoveFromCart}
+            onClearCart={handleClearCart}
+            currentUser={currentUser}
+            onGoToCategory={handleGoToCategory}
+          />
+        )}
+
+        {currentPage === 'contact' && (
+          <Contact />
+        )}
       </main>
 
-      <Footer />
+      {/* Footer */}
+      <Footer
+        setSelectedCategory={setSelectedCategory}
+        setActiveTab={(page) => {
+          setCurrentPage(page === 'shop' ? 'category' : page);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      {/* Account Login / Registration Modal (Opens immediately on website launch) */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => {
+          if (currentUser) setIsAuthOpen(false);
+        }}
+        onLoginSuccess={(user) => {
+          setCurrentUser(user);
+          setIsAuthOpen(false);
+        }}
+        currentUser={currentUser}
+      />
     </div>
   );
 }
